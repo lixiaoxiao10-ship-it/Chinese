@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>错词复习 + 古诗抽背系统</title>
+
+<style>
+
+body{
+    font-family:"Microsoft YaHei",sans-serif;
+    background:#f5f5f5;
+    margin:0;
+    color:#333;
+}
+
+.container{
+    max-width:1100px;
+    margin:20px auto;
+    padding:20px;
+}
+
+.card{
+    background:white;
+    border-radius:14px;
+    padding:20px;
+    margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+}
+
+h1,h2{
+    margin-top:0;
+}
+
+.form-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+}
+
+input,select{
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    font-size:16px;
+}
+
+input{
+    flex:1;
+    min-width:180px;
+}
+
+button{
+    padding:10px 18px;
+    border:none;
+    border-radius:8px;
+    background:#1677ff;
+    color:white;
+    cursor:pointer;
+    font-size:15px;
+}
+
+button:hover{
+    background:#0958d9;
+}
+
+.print-btn{
+    background:#52c41a;
+}
+
+.print-btn:hover{
+    background:#389e0d;
+}
+
+.danger{
+    background:#ff4d4f;
+}
+
+.danger:hover{
+    background:#cf1322;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th,td{
+    border-bottom:1px solid #eee;
+    padding:12px;
+    text-align:left;
+}
+
+th{
+    background:#fafafa;
+}
+
+.today-list{
+    font-size:20px;
+    line-height:2.4;
+}
+
+.line{
+    display:inline-block;
+    width:260px;
+    border-bottom:2px solid #333;
+    margin-left:10px;
+    transform:translateY(-5px);
+}
+
+.poem-box{
+    font-size:22px;
+    line-height:2.8;
+}
+
+.poem-item{
+    margin-bottom:10px;
+}
+
+.small{
+    color:#888;
+    font-size:13px;
+}
+
+@media print{
+
+    body{
+        background:white;
+    }
+
+    .no-print{
+        display:none !important;
+    }
+
+    .card{
+        box-shadow:none;
+        border:none;
+    }
+
+    .today-list,
+    .poem-box{
+        font-size:26px;
+        line-height:3;
+    }
+
+    .line{
+        width:420px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>📘 错词复习 + 古诗抽背系统</h1>
+
+<!-- 错词录入 -->
+<div class="card no-print">
+
+<h2>添加错词</h2>
+
+<div class="form-row">
+
+<input id="word" placeholder="词语（如：敬佩）"/>
+
+<input id="pinyin" placeholder="拼音（如：jing4 pei4）"/>
+
+<select id="level">
+    <option value="1">错误1次</option>
+    <option value="2">错误2次</option>
+    <option value="3">错误3次以上</option>
+</select>
+
+<button onclick="addWord()">加入复习库</button>
+
+</div>
+
+<div class="small">
+输入数字声调即可，例如：jing4 pei4
+</div>
+
+</div>
+
+<!-- 词语库 -->
+<div class="card no-print">
+
+<h2>词语库</h2>
+
+<table>
+<thead>
+<tr>
+<th>词语</th>
+<th>拼音</th>
+<th>错误等级</th>
+<th>下次复习</th>
+<th>操作</th>
+</tr>
+</thead>
+
+<tbody id="wordTable"></tbody>
+</table>
+
+</div>
+
+<!-- 今日默写 -->
+<div class="card">
+
+<div class="no-print" style="margin-bottom:15px;">
+
+<button onclick="generateToday()">
+生成今日默写
+</button>
+
+<button class="print-btn" onclick="window.print()">
+打印页面
+</button>
+
+</div>
+
+<h2>今日默写</h2>
+
+<div style="margin-bottom:20px;">
+姓名：______________　日期：______________
+</div>
+
+<div id="todayWords" class="today-list">
+点击“生成今日默写”
+</div>
+
+</div>
+
+<!-- 古诗抽背 -->
+<div class="card">
+
+<div class="no-print" style="margin-bottom:15px;">
+
+<button onclick="generatePoems()">
+随机抽取古诗
+</button>
+
+<select id="poemCount">
+<option value="5">5首</option>
+<option value="8">8首</option>
+<option value="10">10首</option>
+<option value="15">15首</option>
+</select>
+
+<button class="print-btn" onclick="window.print()">
+打印古诗页
+</button>
+
+</div>
+
+<h2>古诗随机抽背</h2>
+
+<div style="margin-bottom:20px;">
+姓名：______________　日期：______________
+</div>
+
+<div id="poemList" class="poem-box">
+点击“随机抽取古诗”
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let words = JSON.parse(localStorage.getItem("dictationWords") || "[]");
+
+const poems = [
+"春晓",
+"风",
+"咏柳",
+"所见",
+"望洞庭",
+"山行",
+"夜书所见",
+"舟夜书所见",
+"早发白帝城",
+"鹿柴",
+"望天门山",
+"饮湖上初晴后雨",
+"采莲曲",
+"元日",
+"清明",
+"九月九日忆山东兄弟",
+"滁州西涧",
+"绝句",
+"惠崇春江晚景",
+"赠汪伦",
+"池上",
+"小池",
+"三衢道中",
+"画鸡",
+"江南",
+"画",
+"静夜思",
+"寻隐者不遇",
+"凉州词",
+"题西林壁",
+"天净沙·秋思",
+"梅花",
+"小儿垂钓",
+"望庐山瀑布",
+"夜宿山寺",
+"敕勒歌",
+"赋得古原草送别",
+"晓出净慈寺送林子方",
+"悯农（其二）",
+"悯农（其一）",
+"回乡偶书",
+"古朗月行",
+"江雪",
+"村居",
+"赠刘景文",
+"忆江南",
+"山居秋暝",
+"枫桥夜泊",
+"咏鹅",
+"相思",
+"问刘十九",
+"渡汉江",
+"泊秦淮",
+"江南春",
+"送春",
+"约客",
+"四时田园杂兴（其二十五）",
+"四时田园杂兴（其三十一）",
+"从军行",
+"出塞"
+];
+
+renderTable();
+
+function addWord(){
+
+    const word = document.getElementById("word").value.trim();
+
+    const rawPinyin = document.getElementById("pinyin").value.trim();
+
+    const pinyin = convertTone(rawPinyin);
+
+    const level = parseInt(document.getElementById("level").value);
+
+    if(!word || !pinyin){
+        alert("请填写完整");
+        return;
+    }
+
+    let nextDays = 3;
+
+    if(level === 2){
+        nextDays = 2;
+    }
+
+    if(level >= 3){
+        nextDays = 1;
+    }
+
+    const nextReview = new Date();
+    nextReview.setDate(nextReview.getDate() + nextDays);
+
+    words.push({
+        word,
+        pinyin,
+        level,
+        nextReview: formatDate(nextReview)
+    });
+
+    saveData();
+
+    document.getElementById("word").value = "";
+    document.getElementById("pinyin").value = "";
+
+    renderTable();
+}
+
+function renderTable(){
+
+    const table = document.getElementById("wordTable");
+
+    if(words.length === 0){
+
+        table.innerHTML = `
+        <tr>
+        <td colspan="5">暂无词语</td>
+        </tr>
+        `;
+
+        return;
+    }
+
+    table.innerHTML = words.map((item,index)=>`
+
+    <tr>
+    <td>${item.word}</td>
+    <td>${item.pinyin}</td>
+    <td>${item.level}</td>
+    <td>${item.nextReview}</td>
+
+    <td>
+    <button class="danger" onclick="deleteWord(${index})">
+    删除
+    </button>
+    </td>
+
+    </tr>
+
+    `).join("");
+}
+
+function deleteWord(index){
+
+    if(confirm("确定删除？")){
+        words.splice(index,1);
+        saveData();
+        renderTable();
+    }
+}
+
+function saveData(){
+    localStorage.setItem("dictationWords", JSON.stringify(words));
+}
+
+function generateToday(){
+
+    const today = new Date();
+
+    const dueWords = words.filter(item=>{
+        return new Date(item.nextReview) <= today;
+    });
+
+    if(dueWords.length === 0){
+
+        document.getElementById("todayWords").innerHTML =
+        "今天没有需要复习的词语";
+
+        return;
+    }
+
+    let html = "";
+
+    dueWords.forEach((item,index)=>{
+
+        html += `
+        <div>
+        ${index+1}. ${item.pinyin}
+        <span class="line"></span>
+        </div>
+        `;
+
+        updateNextReview(item);
+    });
+
+    document.getElementById("todayWords").innerHTML = html;
+
+    saveData();
+    renderTable();
+}
+
+function updateNextReview(item){
+
+    const next = new Date();
+
+    if(item.level == 1){
+        next.setDate(next.getDate() + 4);
+    }
+    else if(item.level == 2){
+        next.setDate(next.getDate() + 2);
+    }
+    else{
+        next.setDate(next.getDate() + 1);
+    }
+
+    item.nextReview = formatDate(next);
+}
+
+function formatDate(date){
+
+    const y = date.getFullYear();
+    const m = String(date.getMonth()+1).padStart(2,'0');
+    const d = String(date.getDate()).padStart(2,'0');
+
+    return `${y}-${m}-${d}`;
+}
+
+function generatePoems(){
+
+    const count = parseInt(document.getElementById("poemCount").value);
+
+    const shuffled = [...poems].sort(()=>Math.random()-0.5);
+
+    const selected = shuffled.slice(0,count);
+
+    let html = "";
+
+    selected.forEach((poem,index)=>{
+
+        html += `
+        <div class="poem-item">
+        ${index+1}. 《${poem}》
+        <span class="line"></span>
+        </div>
+        `;
+    });
+
+    document.getElementById("poemList").innerHTML = html;
+}
+
+function convertTone(input){
+
+    const toneMap = {
+        'a':['ā','á','ǎ','à'],
+        'o':['ō','ó','ǒ','ò'],
+        'e':['ē','é','ě','è'],
+        'i':['ī','í','ǐ','ì'],
+        'u':['ū','ú','ǔ','ù'],
+        'v':['ǖ','ǘ','ǚ','ǜ']
+    };
+
+    return input.split(' ').map(syllable=>{
+
+        const match = syllable.match(/^([a-zv]+)([1-4])$/i);
+
+        if(!match) return syllable;
+
+        let base = match[1];
+        let tone = parseInt(match[2]) - 1;
+
+        const vowels = ['a','o','e','i','u','v'];
+
+        for(let v of ['a','o','e']){
+
+            if(base.includes(v)){
+                return base.replace(v, toneMap[v][tone]);
+            }
+        }
+
+        if(base.includes('iu')){
+            return base.replace('u', toneMap['u'][tone]);
+        }
+
+        if(base.includes('ui')){
+            return base.replace('i', toneMap['i'][tone]);
+        }
+
+        for(let i=base.length-1;i>=0;i--){
+
+            const char = base[i];
+
+            if(vowels.includes(char)){
+                return base.slice(0,i)
+                    + toneMap[char][tone]
+                    + base.slice(i+1);
+            }
+        }
+
+        return syllable;
+
+    }).join(' ');
+}
+
+</script>
+
+</body>
+</html>
+```
+
+---
